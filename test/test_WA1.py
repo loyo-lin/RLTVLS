@@ -10,7 +10,6 @@ from scipy.spatial import ConvexHull
 project=Path(__file__).resolve().parent.parent 
 robot=ET.parse(project/"models"/"WA1_D6_Merged.urdf").getroot()
 
-assets={}
 big_meshes={"BASE.STL","BODY.STL","CHEST.STL","NECK.STL"}
 
 face_type=np.dtype([
@@ -18,11 +17,9 @@ face_type=np.dtype([
 ])#STL的一个三角形面数据类型 法向量、三个顶点、属性
 #文件头80字节，三角形数量N 4字节，每个三角形50字节 一共50×N字节
 
-def hull_obj(filename,path):
+def hull_obj(obj_path,path):
     #读取STL文件，解析数据
     # if Path(path.parent[1]/"hull_obj"/filename).exists():
-         
-
     points=np.frombuffer(
         path.read_bytes(),dtype=face_type,offset=84
     )["xyz"].reshape(-1,3)#偏移84字节，读取所有三角形的顶点坐标
@@ -41,7 +38,12 @@ def hull_obj(filename,path):
     used, indices = np.unique(faces, return_inverse=True)#顶点去重，并返回索引 return_inverse=True 是多返回一个 indices
     lines = ["v %.9g %.9g %.9g" % tuple(p) for p in points[used]]#从points中取出去重后的顶点坐标，写入obj文件的顶点行，把p从set变成tuple
     lines += ["f %d %d %d" % tuple(f) for f in indices + 1]
-    return "\n".join(lines).encode()#str.join（）把分隔符加载相邻元素间
+
+    data="\n".join(lines).encode()#str.join（）把分隔符加载相邻元素间
+
+    obj_path.parent.mkdir(parents=True, exist_ok=True)
+    #parents=True 递归创建缺失的父目录，existok= true 允许已经存在目录，不报错
+    obj_path.write_bytes(data)#写入obj文件
         
 
 #1.加载mesh
@@ -50,8 +52,13 @@ for mesh in robot.findall(".//mesh"):
     filename=path.name
     if filename in big_meshes:
         filename=filename.replace(".STL",".obj")
-        assets[filename]=hull_obj(filename,project/"models"/path)
-        mesh.set("filename",filename)
+        obj_path=project/"models"/path.parents[1]/"hull_obj"/filename
+        # print(str(obj_path))
+        if not Path(obj_path).exists():
+            hull_obj(obj_path,project/"models"/path)
+            
+        mesh.set("filename",str(obj_path))
+            
     else:
         mesh.set("filename",str(project/"models"/path))
         # assets[filename]=(project/"models"/path).read_bytes()
@@ -92,12 +99,12 @@ ground=robot.find("link[@name='Ground']")
 ground.remove(ground.find("inertial"))
 
 #3.格式转换得到model
-spec=mujoco.MjSpec.from_string(ET.tostring(robot,encoding="unicode"),assets=assets)
+spec=mujoco.MjSpec.from_string(ET.tostring(robot,encoding="unicode"))
 scene=ET.fromstring(spec.to_xml())
 scene.append(actuators)
 scene.append(equality)
 
-model=mujoco.MjModel.from_xml_string(ET.tostring(scene,encoding="unicode"),assets=assets)
+model=mujoco.MjModel.from_xml_string(ET.tostring(scene,encoding="unicode"))
 model.opt.integrator=mujoco.mjtIntegrator.mjINT_IMPLICITFAST
 model.opt.timestep=0.001
 # model.opt.gravity[:]=0
