@@ -44,7 +44,7 @@ for joint in robot.findall("joint"):#3.从robot节点中找joint区分主动和�
         # joint.remove(mimic)
 
 settings=ET.SubElement(robot,"mujoco")
-ET.SubElement(settings,"compiler",fusestatic="false")#关闭静态融合，使得手掌body依旧独立
+ET.SubElement(settings,"compiler",fusestatic="false")#关闭静态融合，使得手掌body依旧独立，后面才可以排除contact
 
 #4.将robot（elem）转换到MJCF并加入actuator和equality之后生成model进行测试
 spec=mujoco.MjSpec.from_string(ET.tostring(robot,encoding="unicode"),assets=assets)

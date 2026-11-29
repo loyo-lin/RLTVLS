@@ -71,6 +71,20 @@ equality=ET.Element("equality")
 #2.加载joint
 fingers=("thumb","index","middle","ring","little")
 
+#把lifting_z关节往上移动0.15米
+lift = robot.find("joint[@name='Lifting_Z']")
+lifting_z = lift.find("origin").get("xyz").split()
+# print(lift_z[0],lift_z[1],float(lift_z[2])+0.15)
+lift.find("origin").set("xyz",f"{lifting_z[0]} {lifting_z[1]} {float(lifting_z[2])+0.15}") # 0.492 + 0.15
+
+#设置固定关节
+for name in ("Lifting_Z", "Waist_Z", "Waist_Y", "Neck_Z", "Neck_Y"):
+    robot.find(f"joint[@name='{name}']").set("type", "fixed")
+
+#防止静态融合
+settings=ET.SubElement(robot,"mujoco")
+ET.SubElement(settings,"compiler",fusestatic="false")
+
 for joint in robot.findall("joint"):
     name=joint.attrib["name"]
     # if joint.get("type") != "revolute":
@@ -104,9 +118,30 @@ scene=ET.fromstring(spec.to_xml())
 scene.append(actuators)
 scene.append(equality)
 
+#排除胸壳与左右肩座的碰撞
+contact = ET.SubElement(scene, "contact")
+for side in ("L", "R"):
+    ET.SubElement(contact, "exclude", body1="CHEST", body2=f"SCAPULA_{side}")
+
 model=mujoco.MjModel.from_xml_string(ET.tostring(scene,encoding="unicode"))
 model.opt.integrator=mujoco.mjtIntegrator.mjINT_IMPLICITFAST
 model.opt.timestep=0.001
 # model.opt.gravity[:]=0
 # model.opt.disableflags |=int(mujoco.mjtDisableBit.mjDSBL_CONTACT)
-mujoco.viewer.launch(model)
+
+
+#调整初始位置
+home={
+    "Shoulder_X_L": 0.5,
+    "Shoulder_X_R": -0.5,
+    "Elbow_L": -0.7,
+    "Elbow_R": -0.7,
+}
+
+data=mujoco.MjData(model)
+for name,angle in home.items():
+    data.joint(name).qpos[0]=angle
+    data.actuator(name).ctrl[0]=angle
+
+mujoco.mj_forward(model,data)
+mujoco.viewer.launch(model,data)
