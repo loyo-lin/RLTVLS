@@ -1,0 +1,105 @@
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+import mujoco
+import mujoco.viewer
+
+import numpy as np
+from scipy.spatial import ConvexHull
+
+project=Path(__file__).resolve().parent.parent 
+robot=ET.parse(project/"models"/"WA1_D6_Merged.urdf").getroot()
+
+assets={}
+big_meshes={"BASE.STL","BODY.STL","CHEST.STL","NECK.STL"}
+
+face_type=np.dtype([
+    ("normal","<f4",3),("xyz","<f4",(3,3)),("attr","<u2")
+])#STL的一个三角形面数据类型 法向量、三个顶点、属性
+#文件头80字节，三角形数量N 4字节，每个三角形50字节 一共50×N字节
+
+def hull_obj(filename,path):
+    #读取STL文件，解析数据
+    # if Path(path.parent[1]/"hull_obj"/filename).exists():
+         
+
+    points=np.frombuffer(
+        path.read_bytes(),dtype=face_type,offset=84
+    )["xyz"].reshape(-1,3)#偏移84字节，读取所有三角形的顶点坐标
+    hull=ConvexHull(points)#计算凸包
+    faces=hull.simplices#得到凸包的点索引（F，3）
+
+    a,b,c=points[faces].transpose(1,0,2)
+    #a：所有面的第 1 个顶点，形状 (F, 3)
+    #b：所有面的第 2 个顶点，形状 (F, 3)
+    #c：所有面的第 3 个顶点，形状 (F, 3)
+    flip=(np.cross(b-a,c-a)*hull.equations[:,:3]).sum(axis=1)<0
+    #axis=0：跨行求和（按列）
+    #axis=1：跨列求和（按行）沿着（F，3）的3求和
+    faces[flip]=faces[flip,::-1]#倒序。start：stop：step，::-1表示倒序
+
+    used, indices = np.unique(faces, return_inverse=True)#顶点去重，并返回索引 return_inverse=True 是多返回一个 indices
+    lines = ["v %.9g %.9g %.9g" % tuple(p) for p in points[used]]#从points中取出去重后的顶点坐标，写入obj文件的顶点行，把p从set变成tuple
+    lines += ["f %d %d %d" % tuple(f) for f in indices + 1]
+    return "\n".join(lines).encode()#str.join（）把分隔符加载相邻元素间
+        
+
+#1.加载mesh
+for mesh in robot.findall(".//mesh"):
+    path=Path(mesh.attrib["filename"].removeprefix("package://"))
+    filename=path.name
+    if filename in big_meshes:
+        filename=filename.replace(".STL",".obj")
+        assets[filename]=hull_obj(filename,project/"models"/path)
+        mesh.set("filename",filename)
+    else:
+        mesh.set("filename",str(project/"models"/path))
+        # assets[filename]=(project/"models"/path).read_bytes()
+
+# print(assets.keys())
+
+actuators=ET.Element("actuator")
+equality=ET.Element("equality")
+
+#2.加载joint
+fingers=("thumb","index","middle","ring","little")
+
+for joint in robot.findall("joint"):
+    name=joint.attrib["name"]
+    # if joint.get("type") != "revolute":
+    #     continue
+    if joint.attrib["type"] != "revolute":
+            continue
+
+    mimic=joint.find("mimic")
+    if mimic is None:
+        kp,kv,armature=("3","0.12","0.0002") if name.startswith(fingers) else ("1200","90","0.025")
+        limit=joint.find("limit").attrib
+        # limit=joint.attrib["limit"].attrib
+        ET.SubElement(
+            actuators,"position",name=name,joint=name,kp=kp,kv=kv,
+            ctrlrange=f"{limit['lower']} {limit['upper']}",
+            armature=armature
+        )
+    else:
+        offset=mimic.get("offset","0")
+        scale=mimic.get("multiplier","1")
+        ET.SubElement(equality,"joint",joint1=name,joint2=mimic.attrib["joint"],
+            polycoef=f"{offset} {scale} 0 0 0"
+        )
+
+ground=robot.find("link[@name='Ground']")
+ground.remove(ground.find("inertial"))
+
+#3.格式转换得到model
+spec=mujoco.MjSpec.from_string(ET.tostring(robot,encoding="unicode"),assets=assets)
+scene=ET.fromstring(spec.to_xml())
+scene.append(actuators)
+scene.append(equality)
+
+model=mujoco.MjModel.from_xml_string(ET.tostring(scene,encoding="unicode"),assets=assets)
+model.opt.integrator=mujoco.mjtIntegrator.mjINT_IMPLICITFAST
+model.opt.timestep=0.001
+# model.opt.gravity[:]=0
+# model.opt.disableflags |=int(mujoco.mjtDisableBit.mjDSBL_CONTACT)
+mujoco.viewer.launch(model)

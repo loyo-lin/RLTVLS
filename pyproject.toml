@@ -1,0 +1,9 @@
+[project]
+name = "dexterous-rltvls"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "mujoco==3.12.0",
+    "numpy==2.2.6",
+    "scipy==1.18.1",
+]

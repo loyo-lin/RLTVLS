@@ -1,0 +1,949 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
+     Commit Version: 1.6.0-1-g15f4949  Build Version: 1.6.7594.29634
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
+<robot
+  name="D6_L_RIGHT_HAND">
+  <link
+    name="HAND_R">
+    <inertial>
+      <origin
+        xyz="-0.000710566833408685 0.00017213339344028 0.0464221495490794"
+        rpy="0 0 0" />
+      <mass
+        value="0.0505872686266979" />
+      <inertia
+        ixx="1.71964983297738E-05"
+        ixy="-2.87349823570563E-07"
+        ixz="3.41601977858726E-06"
+        iyy="3.64817047384877E-05"
+        iyz="6.21426131777338E-07"
+        izz="2.39765354848738E-05" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/HAND_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/HAND_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="index_Link1_R">
+    <inertial>
+      <origin
+        xyz="0.0193258617982989 0.000655970088771059 1.03921229083377E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.0030773158357882" />
+      <inertia
+        ixx="9.20194859898806E-08"
+        ixy="5.67266303900201E-09"
+        ixz="-8.1720320778617E-12"
+        iyy="3.55611031233778E-07"
+        iyz="-1.17255946499006E-13"
+        izz="2.94680689965108E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/index_Link1_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/index_Link1_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="index_MCP_R"
+    type="revolute">
+    <origin
+      xyz="-0.031574 -0.0025 0.085415"
+      rpy="0 -1.501 3.1416" />
+    <parent
+      link="HAND_R" />
+    <child
+      link="index_Link1_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+  </joint>
+  <link
+    name="index_Link2_R">
+    <inertial>
+      <origin
+        xyz="0.00826634923000195 0.00201441772047566 -6.65889314554876E-05"
+        rpy="0 0 0" />
+      <mass
+        value="0.00233015545961739" />
+      <inertia
+        ixx="7.87789367556234E-08"
+        ixy="8.43357231917961E-09"
+        ixz="-2.37722789229428E-10"
+        iyy="1.81951726673517E-07"
+        iyz="-5.67057330291521E-11"
+        izz="1.18001095616903E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/index_Link2_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/index_Link2_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="index_PIP_R"
+    type="revolute">
+    <origin
+      xyz="0.0415 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="index_Link1_R" />
+    <child
+      link="index_Link2_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+    <mimic
+      joint="index_MCP_R"
+      multiplier="0.87"
+      offset="0" />
+  </joint>
+  <link
+    name="index_Link3_R">
+    <inertial>
+      <origin
+        xyz="0.0111619566836386 0.000851789937541814 -6.58330084191941E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.00203278553864465" />
+      <inertia
+        ixx="3.54310393164854E-08"
+        ixy="-7.7463282946282E-10"
+        ixz="1.88801905458284E-10"
+        iyy="1.03057840919798E-07"
+        iyz="-1.206904747026E-11"
+        izz="8.18343409628855E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/index_Link3_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/index_Link3_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="index_DIP_R"
+    type="revolute">
+    <origin
+      xyz="0.0245 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="index_Link2_R" />
+    <child
+      link="index_Link3_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+    <mimic
+      joint="index_MCP_R"
+      multiplier="0.67"
+      offset="0" />
+  </joint>
+  <link
+    name="thumb_Link1_R">
+    <inertial>
+      <origin
+        xyz="0.0245210491211741 -0.00769657497688762 0.00849747837270066"
+        rpy="0 0 0" />
+      <mass
+        value="0.00625486303612434" />
+      <inertia
+        ixx="1.24887109851671E-06"
+        ixy="1.67754416008863E-07"
+        ixz="-3.69124025091365E-07"
+        iyy="1.20758402048874E-06"
+        iyz="2.48934864169861E-07"
+        izz="9.00884086421583E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/thumb_Link1_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/thumb_Link1_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="thumb_CMC_R"
+    type="revolute">
+    <origin
+      xyz="-0.0299 -0.0025 0.0225"
+      rpy="0 0 3.1416" />
+    <parent
+      link="HAND_R" />
+    <child
+      link="thumb_Link1_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-0.5"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+  </joint>
+  <link
+    name="thumb_Link2_R">
+    <inertial>
+      <origin
+        xyz="0.0197945622116379 0.000377499972019135 -1.23555943773446E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.00563668490608614" />
+      <inertia
+        ixx="2.87565494153847E-07"
+        ixy="1.08243318975539E-08"
+        ixz="-5.58848818152171E-11"
+        iyy="6.65084687728685E-07"
+        iyz="-8.37089125872247E-12"
+        izz="4.91702232678868E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/thumb_Link2_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/thumb_Link2_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="thumb_MP_R"
+    type="revolute">
+    <origin
+      xyz="0.037161 -0.018384 0.027275"
+      rpy="2.3071 -0.96385 -0.83451" />
+    <parent
+      link="thumb_Link1_R" />
+    <child
+      link="thumb_Link2_R" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="0"
+      upper="1"
+      effort="1"
+      velocity="3" />
+  </joint>
+  <link
+    name="thumb_Link3_R">
+    <inertial>
+      <origin
+        xyz="0.0146399783158635 0.000105926147030158 -7.55814687125947E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.00403591538130094" />
+      <inertia
+        ixx="1.13574781184775E-07"
+        ixy="-1.31367534287633E-08"
+        ixz="4.69692570833683E-10"
+        iyy="3.27324967548873E-07"
+        iyz="5.49703269548733E-10"
+        izz="2.7098191745545E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/thumb_Link3_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/thumb_Link3_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="thumb_IP_R"
+    type="revolute">
+    <origin
+      xyz="0.04 0 0"
+      rpy="3.1416 0 0" />
+    <parent
+      link="thumb_Link2_R" />
+    <child
+      link="thumb_Link3_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1"
+      effort="1"
+      velocity="3" />
+  </joint>
+  <link
+    name="middle_Link1_R">
+    <inertial>
+      <origin
+        xyz="0.0193258572474311 0.000655970130247811 1.04447639757976E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.00307731407118407" />
+      <inertia
+        ixx="9.20193758022558E-08"
+        ixy="5.67260433635168E-09"
+        ixz="-8.19352070817722E-12"
+        iyy="3.55610421698144E-07"
+        iyz="-1.07941428220964E-13"
+        izz="2.94680193484774E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/middle_Link1_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/middle_Link1_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="middle_MCP_R"
+    type="revolute">
+    <origin
+      xyz="-0.012 -0.0025 0.0924"
+      rpy="3.1416 -1.5708 0" />
+    <parent
+      link="HAND_R" />
+    <child
+      link="middle_Link1_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+  </joint>
+  <link
+    name="middle_Link2_R">
+    <inertial>
+      <origin
+        xyz="0.00826634612475654 0.00201441821702199 -6.6590981790373E-05"
+        rpy="0 0 0" />
+      <mass
+        value="0.00233015672756439" />
+      <inertia
+        ixx="7.87789547521582E-08"
+        ixy="8.43357088150429E-09"
+        ixz="-2.37703269951163E-10"
+        iyy="1.81951848959312E-07"
+        iyz="-5.66580696652105E-11"
+        izz="1.18001151994008E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/middle_Link2_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/middle_Link2_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="middle_PIP_R"
+    type="revolute">
+    <origin
+      xyz="0.0415 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="middle_Link1_R" />
+    <child
+      link="middle_Link2_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+    <mimic
+      joint="middle_MCP_R"
+      multiplier="0.87"
+      offset="0" />
+  </joint>
+  <link
+    name="middle_Link3_R">
+    <inertial>
+      <origin
+        xyz="0.0111619632850257 0.000851804303393842 -6.58215141764035E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.00203277204295991" />
+      <inertia
+        ixx="3.54309580496196E-08"
+        ixy="-7.7461937539825E-10"
+        ixz="1.88876330093532E-10"
+        iyy="1.03057725290832E-07"
+        iyz="-1.2174648528365E-11"
+        izz="8.18340776419072E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/middle_Link3_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/middle_Link3_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="middle_DIP_R"
+    type="revolute">
+    <origin
+      xyz="0.0245 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="middle_Link2_R" />
+    <child
+      link="middle_Link3_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+    <mimic
+      joint="middle_MCP_R"
+      multiplier="0.67"
+      offset="0" />
+  </joint>
+  <link
+    name="ring_Link1_R">
+    <inertial>
+      <origin
+        xyz="0.0193258521569629 0.000655971611082648 1.053094613096E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.00307731294013729" />
+      <inertia
+        ixx="9.20192934714644E-08"
+        ixy="5.67251123522065E-09"
+        ixz="-8.16418633555055E-12"
+        iyy="3.55609699491076E-07"
+        iyz="-8.80718225025316E-14"
+        izz="2.94679528229014E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/ring_Link1_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/ring_Link1_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="ring_MCP_R"
+    type="revolute">
+    <origin
+      xyz="0.0075745 -0.0025 0.085415"
+      rpy="3.1416 -1.501 0" />
+    <parent
+      link="HAND_R" />
+    <child
+      link="ring_Link1_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+  </joint>
+  <link
+    name="ring_Link2_R">
+    <inertial>
+      <origin
+        xyz="0.0082663575474399 0.00201441449736428 -6.66106555322205E-05"
+        rpy="0 0 0" />
+      <mass
+        value="0.00233016098491461" />
+      <inertia
+        ixx="7.87790949010555E-08"
+        ixy="8.4336187421136E-09"
+        ixz="-2.37694912177784E-10"
+        iyy="1.81952090811035E-07"
+        iyz="-5.65967566734337E-11"
+        izz="1.18001321373876E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/ring_Link2_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/ring_Link2_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="ring_PIP_R"
+    type="revolute">
+    <origin
+      xyz="0.0415 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="ring_Link1_R" />
+    <child
+      link="ring_Link2_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+    <mimic
+      joint="ring_MCP_R"
+      multiplier="0.87"
+      offset="0" />
+  </joint>
+  <link
+    name="ring_Link3_R">
+    <inertial>
+      <origin
+        xyz="0.0111620975015709 0.000851803027804913 -6.45867224335905E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.00203265186758376" />
+      <inertia
+        ixx="3.5427072299614E-08"
+        ixy="-7.73607626979367E-10"
+        ixz="1.91944262301052E-10"
+        iyy="1.0305294371838E-07"
+        iyz="-1.11358378809804E-11"
+        izz="8.18306265804804E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/ring_Link3_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/ring_Link3_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="ring_DIP_R"
+    type="revolute">
+    <origin
+      xyz="0.0245 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="ring_Link2_R" />
+    <child
+      link="ring_Link3_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+    <mimic
+      joint="ring_MCP_R"
+      multiplier="0.67"
+      offset="0" />
+  </joint>
+  <link
+    name="little_Link1_R">
+    <inertial>
+      <origin
+        xyz="0.0193258534107527 0.000655971210899962 1.05146921930421E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.00307731388915635" />
+      <inertia
+        ixx="9.20193413217205E-08"
+        ixy="5.67252050330473E-09"
+        ixz="-8.15958808893623E-12"
+        iyy="3.55609867154677E-07"
+        iyz="-9.34708109035556E-14"
+        izz="2.94679645677658E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/little_Link1_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/little_Link1_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="little_MCP_R"
+    type="revolute">
+    <origin
+      xyz="0.027151 -0.0025 0.078459"
+      rpy="-3.1416 -1.4312 0" />
+    <parent
+      link="HAND_R" />
+    <child
+      link="little_Link1_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+  </joint>
+  <link
+    name="little_Link2_R">
+    <inertial>
+      <origin
+        xyz="0.00826635301063063 0.00201442078648153 -6.66006170090133E-05"
+        rpy="0 0 0" />
+      <mass
+        value="0.00233016614755675" />
+      <inertia
+        ixx="7.87792088439015E-08"
+        ixy="8.43362146988209E-09"
+        ixz="-2.37732432308338E-10"
+        iyy="1.81952141742596E-07"
+        iyz="-5.66312088966046E-11"
+        izz="1.18001221674203E-07" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/little_Link2_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/little_Link2_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="little_PIP_R"
+    type="revolute">
+    <origin
+      xyz="0.0415 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="little_Link1_R" />
+    <child
+      link="little_Link2_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+    <mimic
+      joint="little_MCP_R"
+      multiplier="0.87"
+      offset="0" />
+  </joint>
+  <link
+    name="little_Link3_R">
+    <inertial>
+      <origin
+        xyz="0.0111621175460513 0.000851792296524389 -6.4240098898577E-06"
+        rpy="0 0 0" />
+      <mass
+        value="0.00203266365095482" />
+      <inertia
+        ixx="3.54271347959869E-08"
+        ixy="-7.73659012373506E-10"
+        ixz="1.91670842829853E-10"
+        iyy="1.03052950944036E-07"
+        iyz="-1.10892296042138E-11"
+        izz="8.1830440119048E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/little_Link3_R.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://D6_L_RIGHT_HAND/meshes/little_Link3_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="little_DIP_R"
+    type="revolute">
+    <origin
+      xyz="0.0245 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="little_Link2_R" />
+    <child
+      link="little_Link3_R" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="0"
+      upper="1.5"
+      effort="1"
+      velocity="3" />
+    <mimic
+      joint="little_MCP_R"
+      multiplier="0.67"
+      offset="0" />
+  </joint>
+</robot>
