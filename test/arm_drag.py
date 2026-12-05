@@ -5,6 +5,28 @@ import mujoco.viewer
 import time
 from scipy.spatial.transform import Rotation
 
+from teach_timeline import TeachTimeline
+
+
+def draw_box_force(scene, center, force):
+    scene.ngeom = 0
+    magnitude = np.linalg.norm(force)
+    if magnitude < 0.001 or scene.maxgeom == 0:
+        return
+
+    # 1 N 对应 16 cm，限制长度以免较大的碰撞力遮住场景。
+    length = min(0.16 * magnitude, 0.55)
+    end = center + (length / magnitude) * force
+    arrow = scene.geoms[0]
+    kind = mujoco.mjtGeom.mjGEOM_ARROW
+    mujoco.mjv_initGeom(
+        arrow, kind, np.zeros(3), center, np.eye(3).ravel(),
+        np.array([0.18, 0.93, 0.37, 1], dtype=np.float32),
+    )
+    mujoco.mjv_connector(arrow, kind, 0.01, center, end)
+    scene.ngeom = 1
+
+
 def add_drag_target(scene):
     world=scene.find("worldbody")
     palm=world.find(".//body[@name='HAND_L']")
@@ -74,13 +96,11 @@ def launch_arm_drag(model,data):
     data.mocap_quat[goal_id]=goal_quat
     mujoco.mj_forward(model,data)
 
-    mode="translate"
-
     views = {
         ord("1"): (90, -90),    # 俯视，从 +Z 看
         ord("2"): (180, -25),     # 正视，从 +X 看
         ord("3"): (-90, 0),      # 侧视，从 -Y 看
-        ord("4"): (-135, -25),   # 斜视，从前侧上方看
+        ord("4"): (-165, -30),   # 斜视，从前侧上方看
     }
     pending_view = None
 
@@ -92,45 +112,44 @@ def launch_arm_drag(model,data):
     dt=model.opt.timestep
     steps=max(1,round(1/(60*dt)))
 
-    with mujoco.viewer.launch_passive(model,data,key_callback=on_key)as viewer:
-        while viewer.is_running():
-            start=time.perf_counter()
-
+    teacher = TeachTimeline(model, data)
+    try:
+        with mujoco.viewer.launch_passive(model, data, key_callback=on_key) as viewer:
             with viewer.lock():
-                if pending_view is not None:
-                    viewer.cam.type = mujoco.mjtCamera.mjCAMERA_FREE
-                    viewer.cam.lookat[:] = [0.4, 0, 0.8]
-                    viewer.cam.distance = 2.6
-                    viewer.cam.azimuth, viewer.cam.elevation = pending_view
-                    pending_view = None
-                # if mode=="translate":
-                #     goal_pos[:]=data.mocap_pos[goal_id]
-                # else:
-                #     goal_quat[:]=data.mocap_quat[goal_id]
+                viewer.opt.flags[mujoco.mjtVisFlag.mjVIS_CONTACTPOINT] = True
+                viewer.opt.flags[mujoco.mjtVisFlag.mjVIS_CONTACTFORCE] = True
 
-                goal_pos[:]=data.mocap_pos[goal_id]
-                goal_quat[:]=data.mocap_quat[goal_id]
-                # data.mocap_pos[goal_id]=goal_pos
-                # data.mocap_quat[goal_id]=goal_quat
+            while viewer.is_running() and teacher.poll():
+                start = time.perf_counter()
 
-                rotation=Rotation.from_quat(goal_quat[[1,2,3,0]])#xyzw->wxyz
-                target=solve_ik(goal_pos,rotation.as_matrix())
-                if target is not None:
-                    previous=data.ctrl[actuator_ids]
-                    data.ctrl[actuator_ids]=previous+np.clip(
-                        target-previous,-0.1,0.1
-                    )
-                mujoco.mj_step(model,data,nstep=steps)
+                with viewer.lock():
+                    if pending_view is not None:
+                        viewer.cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+                        viewer.cam.lookat[:] = [0.4, 0, 0.8]
+                        viewer.cam.distance = 2.4
+                        viewer.cam.azimuth, viewer.cam.elevation = pending_view
+                        pending_view = None
 
-            rpy=rotation.as_euler("xyz",degrees=True)
-            xyz_text = " ".join(f"{v:.3f}" for v in goal_pos)
-            rpy_text = " ".join(f"{v:.1f}" for v in rpy)
-            status = "Tracking" if target is not None else "Holding last target"
-            viewer.set_texts((None, None, "Mode\nXYZ (m)\nRPY (deg)\nIK",
-                              f"{mode}\n{xyz_text}\n{rpy_text}\n{status}"))
-            viewer.sync()
-            time.sleep(max(0, steps * dt - (time.perf_counter() - start)))
-    
+                    if teacher.prepare():
+                        goal_pos[:] = data.mocap_pos[goal_id]
+                        goal_quat[:] = data.mocap_quat[goal_id]
+                        rotation = Rotation.from_quat(goal_quat[[1, 2, 3, 0]])
+                        target = solve_ik(goal_pos, rotation.as_matrix())
+                        if target is not None:
+                            previous = data.ctrl[actuator_ids]
+                            data.ctrl[actuator_ids] = previous + np.clip(
+                                target - previous, -0.1, 0.1
+                            )
 
+                    teacher.step(steps)
+                    contact_loads = teacher.box_contact_loads()
+                    labels, values = teacher.hud(contact_loads)
+                    scene = viewer.user_scn
+                    if scene is not None:
+                        draw_box_force(scene, data.geom_xpos[teacher.box_geom], contact_loads[0])
 
-
+                viewer.set_texts((None, None, labels, values))
+                viewer.sync()
+                time.sleep(max(0, steps * dt - (time.perf_counter() - start)))
+    finally:
+        teacher.root.destroy()

@@ -1,2 +1,4 @@
 .venv/
 docs/开发日志.md
+__pycache__/
+*.pyc

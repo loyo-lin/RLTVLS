@@ -8,6 +8,7 @@ import numpy as np
 from scipy.spatial import ConvexHull
 
 from arm_drag import add_drag_target, launch_arm_drag
+from teach_timeline import add_box_lock
 
 project=Path(__file__).resolve().parent.parent 
 robot=ET.parse(project/"models"/"WA1_D6_Merged.urdf").getroot()
@@ -169,9 +170,12 @@ for side in ("L", "R"):
     ET.SubElement(contact, "exclude", body1="CHEST", body2=f"SCAPULA_{side}")
 
 add_drag_target(scene)
+add_box_lock(scene)
 model=mujoco.MjModel.from_xml_string(ET.tostring(scene,encoding="unicode"))
 model.opt.integrator=mujoco.mjtIntegrator.mjINT_IMPLICITFAST
 model.opt.timestep=0.001
+model.opt.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
+model.opt.impratio = 10.0
 # model.opt.gravity[:]=0
 # model.opt.disableflags |=int(mujoco.mjtDisableBit.mjDSBL_CONTACT)
 
