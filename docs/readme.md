@@ -49,4 +49,44 @@ uv run --locked python test/WA1.py
 3. **保存抬升标记并设定保持时长。** 在 `Lift` 拖动目标块，把盒子要抬到的位置教给手臂，再点 **Save mark**。用 **Apply times** 应用各阶段时长，保持段可先用默认的 2 秒。
 4. **回放并保存。** 点 **Play from start**。确认盒子在自由状态下完成抓取并保持离桌，观察它相对手掌的滑动情况，最后点 **Save JSON**。可从 `hold_min_clearance_m` 查看保持段盒底离桌的最小距离，单位为米。
 
-保存的 JSON 包含时间轴标记 `markers` 和整段回放 `rollout`。回放中 `ctrl` 是发给驱动器的目标，`qpos` 是仿真实际状态，此外还记录时间、左手五指的接触法向力和盒子锁定状态。盒子接触合力用于实时显示。旧演示可以加载，新的回放统一按时间轴的普通标记执行。
+保存的 JSON 包含时间轴标记 `markers`、盒子参数 `box` 和整段回放 `rollout`。`box` 记录 XYZ 全尺寸（米）、世界坐标下的初始位置（米）和朝向（WXYZ 四元数），以及质量（千克）和三个摩擦参数。重新播放并保存时，`box` 取自本次实际使用的场景。回放中 `ctrl` 是发给驱动器的目标，`qpos` 是仿真实际状态，此外还记录时间、左手五指的接触法向力和盒子锁定状态。Viewer 显示盒子的完整尺寸、实时位置、朝向和接触合力。带 `box_initial_pose` 的回放还会在 JSON 中记录手腕正解。旧演示可以加载，新的回放统一按时间轴的普通标记执行。
+
+## 4. 在 Isaac Lab 复演 MuJoCo 示教
+
+从 RLTVLS 根目录运行 `./scripts/replay_isaac.sh`，Newton 窗口会播放 `save_json/f1.json`。MuJoCo 示教和 Isaac Lab 3.0.0 回放共用项目的 `.venv`。`uv sync --locked` 按项目版本安装依赖，回放脚本启动时也会检查并同步环境，无需手动激活。项目锁定了 CPU 版 PyTorch。
+
+```bash
+# 直接播放 f1
+./scripts/replay_isaac.sh
+
+# 换一条示教，或只输出 Hold 指标
+./scripts/replay_isaac.sh --json save_json/ss1.json
+./scripts/replay_isaac.sh --viz none
+
+# 从示教关键帧生成动作
+./scripts/replay_isaac.sh --source markers
+```
+
+### 改盒子参数
+
+```bash
+./scripts/replay_isaac.sh \
+  --box-pos 0.72 0.12 --box-size 0.18 0.05 0.09 --box-yaw 30 --box-up=-y
+```
+
+| 参数 | 含义 |
+| --- | --- |
+| `--box-pos X Y [Z]` | 世界坐标下的盒子中心，单位米。省略 Z 时按盒子姿态让盒底贴桌。 |
+| `--box-size X Y Z` | 盒子自身三个轴的完整边长，单位米。 |
+| `--box-yaw DEG` | 选好朝上面后绕世界 +Z 旋转的角度，正值遵循右手规则。 |
+| `--box-up=FACE` | 盒子局部的 `+x`、`-x`、`+y`、`-y`、`+z` 或 `-z` 朝上。白色标签位于局部 `-y` 面。 |
+
+参数会应用到本次加载的场景，可在 Python 中用 `BoxConfig(pos=..., size=..., yaw=..., up_face=...)` 传入 `Wa1ReplayEnv`。沿用旧轨迹时，改盒子可能导致抓取失败。`passed` 表示保持段每个物理步的盒底离桌高度都超过 2 mm。
+
+### 配置和代码入口
+
+1. [固定场景](../models/wa1_d6_replay.xml)包含 WA1、D6、桌子和自由盒子。改动 MuJoCo 源场景后，可用原项目环境执行 `uv run --locked python -m scripts.export_scene` 重新导出。导出时移除示教拖动器和固定夹具，保留手指联动，并把执行器惯量折算到关节。
+2. [Isaac Lab 环境](../scripts/isaac_replay_env.py)将 MJCF 导入 Newton。`reset()` 恢复初始状态；`step(targets)` 推进 1 ms 并返回盒子的世界位姿。它是一个单场景回放环境。
+3. [JSON 加载器](../scripts/json_replay.py)用 `load_demo(path, env.actuator_names, env.home_ctrl, source="frames")` 读取文件。`demo.sample_action(t)` 输出按环境执行器名称对齐的目标，可直接传给 `env.step()`。`--source frames` 在两条记录之间沿用上一条 `ctrl`；`--source markers` 按示教时间轴生成平滑目标。
+
+例如 `f1.json` 在 4.8 秒内保存了 285 帧，帧间隔约 5–17 ms。每帧 `qpos` 含机器人关节状态和盒子位姿。复验抓取时由 Isaac Lab 计算每一步的实际状态，录制的 `qpos` 可用来对照。

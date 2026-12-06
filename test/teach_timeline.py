@@ -6,6 +6,7 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 
 DEFAULT_HOLD_S = 2.0
@@ -18,6 +19,37 @@ PHASES = (
 )
 TIMELINE_MARGIN = 22
 FINGERS = ("thumb", "index", "middle", "ring", "little")
+
+
+def actuator_groups(names):
+    finger_prefixes = tuple(f"{finger}_" for finger in FINGERS)
+    return {
+        "arm": np.array([i for i, n in enumerate(names)
+                         if n.startswith(("Shoulder_", "Elbow_", "Wrist_"))]),
+        "hand": np.array([i for i, n in enumerate(names)
+                          if n.startswith(finger_prefixes)]),
+        "fixed": np.empty(0, dtype=int),
+    }
+
+
+def sample_controls(t, home, phases, markers, groups):
+    ctrl = home.copy()
+    start = 0.0
+    for (_, end, group, _), marks in zip(phases, markers):
+        if t <= start:
+            break
+        ids = groups[group]
+        last_t, last = start, ctrl[ids]
+        for next_t, target in sorted(marks.items()):
+            if t <= next_t:
+                u = (t - last_t) / (next_t - last_t)
+                w = u**3 * (10 - 15*u + 6*u**2)
+                ctrl[ids] = last + w * (target - last)
+                return ctrl
+            last_t, last = next_t, target
+        ctrl[ids] = last
+        start = end
+    return ctrl
 
 
 def add_box_lock(scene):
@@ -33,17 +65,69 @@ def add_box_lock(scene):
     )
 
 
+def wrist_fk(data):
+    """Left wrist flange pose in world coordinates, after forward kinematics."""
+    wrist = data.body("WRIST_FLANGE_L")
+    rotation = Rotation.from_quat(wrist.xquat, scalar_first=True)
+    return {
+        "xyz_m": wrist.xpos.tolist(),
+        "rpy_deg": rotation.as_euler("xyz", degrees=True, suppress_warnings=True).tolist(),
+        "quat_wxyz": wrist.xquat.tolist(),
+    }
+
+
+def box_metadata(model, initial_pose):
+    """Describe the physical box and its pose before replay starts."""
+    geom = model.geom("parcel_shell")
+    sliding, torsional, rolling = geom.friction.tolist()
+    return {
+        "size_m": (2 * geom.size).tolist(),
+        "initial_pos_m": initial_pose[:3].tolist(),
+        "initial_quat_wxyz": initial_pose[3:].tolist(),
+        "mass_kg": float(model.body("pick_box").mass[0]),
+        "friction": {"sliding": sliding, "torsional": torsional, "rolling": rolling},
+    }
+
+
+def box_contact_loads(model, data, box_geom):
+    box_force = np.zeros(3)
+    finger_forces = dict.fromkeys(FINGERS, 0.0)
+    wrench = np.zeros(6)
+    for i, contact in enumerate(data.contact):
+        a, b = contact.geom
+        if contact.efc_address < 0 or box_geom not in (a, b):
+            continue
+        mujoco.mj_contactForce(model, data, i, wrench)
+        # MuJoCo 的接触力从 geom[0] 指向 geom[1]，先转换到世界坐标。
+        sign = 1 if b == box_geom else -1
+        box_force += sign * (contact.frame.reshape(3, 3).T @ wrench[:3])
+        other = b if a == box_geom else a
+        name = model.body(model.geom_bodyid[other]).name
+        finger = name.partition("_")[0]
+        if name.endswith("_L") and finger in finger_forces:
+            finger_forces[finger] += float(wrench[0])
+    return box_force, finger_forces
+
+
+def rollout_frame(model, data, t, box_geom, box_locked, include_wrist=False):
+    _, finger_forces = box_contact_loads(model, data, box_geom)
+    frame = {
+        "t": t, "sim_t": round(data.time, 9),
+        "qpos": data.qpos.tolist(), "ctrl": data.ctrl.tolist(),
+        "box_locked": box_locked,
+        **{f"{finger}_n": force for finger, force in finger_forces.items()},
+    }
+    if include_wrist:
+        mujoco.mj_kinematics(model, data)
+        frame["wrist_fk"] = wrist_fk(data)
+    return frame
+
+
 class TeachTimeline:
     def __init__(self, model, data):
         self.model, self.data = model, data
         self.names = [model.actuator(i).name for i in range(model.nu)]
-        self.groups = {
-            "arm": np.array([i for i, n in enumerate(self.names)
-                             if n.startswith(("Shoulder_", "Elbow_", "Wrist_"))]),
-            "hand": np.array([i for i, n in enumerate(self.names)
-                              if n.startswith(("thumb_", "index_", "middle_", "ring_", "little_"))]),
-            "fixed": np.empty(0, dtype=int),
-        }
+        self.groups = actuator_groups(self.names)
         self.qadr = model.jnt_qposadr[model.actuator_trnid[:, 0]]
         self.mimics = []
         for i, kind in enumerate(model.eq_type):
@@ -57,6 +141,8 @@ class TeachTimeline:
         self.initial = np.empty(mujoco.mj_stateSize(model, self.sig))
         mujoco.mj_getState(model, data, self.initial, self.sig)
         self.box = data.joint("pick_box_free")
+        self.default_box_pose = self.box.qpos.copy()
+        self.box_initial_pose = None
         self.box_geom = model.geom("parcel_shell").id
         table = model.geom("table_top").id
         self.table_z = data.geom_xpos[table, 2] + model.geom_size[table, 2]
@@ -151,6 +237,7 @@ class TeachTimeline:
 
     def replace_timeline(self, phases, markers, trace, cursor):
         self.phases, self.markers, self.trace = phases, markers, trace
+        self.recorded_box = None
         self.end = phases[-1][1]
         self.hold_tick = round(phases[2][1] / self.dt)
         self.end_tick = round(self.end / self.dt)
@@ -171,6 +258,7 @@ class TeachTimeline:
 
     def clear_recording(self):
         self.trace.clear()
+        self.recorded_box = None
         self.rollout_mode = None
         self.hold_min_gap = None
 
@@ -201,23 +289,7 @@ class TeachTimeline:
         self.replace_timeline(phases, markers, [], retime(t, self.phase(t, editing=True)))
 
     def sample(self, t):
-        ctrl = self.home.copy()
-        start = 0.0
-        for (_, end, group, _), marks in zip(self.phases, self.markers):
-            if t <= start:
-                break
-            ids = self.groups[group]
-            last_t, last = start, ctrl[ids]
-            for next_t, target in sorted(marks.items()):
-                if t <= next_t:
-                    u = (t - last_t) / (next_t - last_t)
-                    w = u**3 * (10 - 15*u + 6*u**2)
-                    ctrl[ids] = last + w * (target - last)
-                    return ctrl
-                last_t, last = next_t, target
-            ctrl[ids] = last
-            start = end
-        return ctrl
+        return sample_controls(t, self.home, self.phases, self.markers, self.groups)
 
     def show_marks(self):
         self.keys.delete(0, tk.END)
@@ -389,6 +461,7 @@ class TeachTimeline:
             self.hold_min_gap = None
             self.lock_box(False)
             self.cursor.set(0)
+            self.recorded_box = box_metadata(self.model, self.box.qpos)
             self.trace = [self.record_frame(0.0)]
         elif action == "pause" and self.playing:
             self.playing = False
@@ -467,45 +540,39 @@ class TeachTimeline:
             self.edit_time = t
 
     def box_contact_loads(self):
-        box_force = np.zeros(3)
-        finger_forces = dict.fromkeys(FINGERS, 0.0)
-        wrench = np.zeros(6)
-        for i, contact in enumerate(self.data.contact):
-            a, b = contact.geom
-            if contact.efc_address < 0 or self.box_geom not in (a, b):
-                continue
-            mujoco.mj_contactForce(self.model, self.data, i, wrench)
-            # MuJoCo 的接触力从 geom[0] 指向 geom[1]，先转换到世界坐标。
-            sign = 1 if b == self.box_geom else -1
-            box_force += sign * (contact.frame.reshape(3, 3).T @ wrench[:3])
-            other = b if a == self.box_geom else a
-            name = self.model.body(self.model.geom_bodyid[other]).name
-            finger = name.partition("_")[0]
-            if name.endswith("_L") and finger in finger_forces:
-                finger_forces[finger] += float(wrench[0])
-        return box_force, finger_forces
+        return box_contact_loads(self.model, self.data, self.box_geom)
 
     def hud(self, contact_loads=None):
         box_force, finger_forces = self.box_contact_loads() if contact_loads is None else contact_loads
         t = round(self.tick * self.dt, 9) if self.playing else self.cursor.get()
         phase = self.phases[self.phase(t, editing=not self.playing)][0]
         locked = bool(self.data.eq_active[self.weld])
-        labels = ["Time (s)", "Phase", "Box fixture", "Box contact XYZ (N)"]
-        values = [f"{t:.2f}", phase, "Locked" if locked else "Free",
-                  " ".join(f"{f:+.2f}" for f in box_force)]
+        box_size_cm = 2 * self.model.geom_size[self.box_geom] * 100
+        box_pose = self.box.qpos
+        box_rpy = Rotation.from_quat(box_pose[3:], scalar_first=True).as_euler(
+            "xyz", degrees=True, suppress_warnings=True,
+        )
+        labels = [
+            "Time (s)", "Phase", "Box fixture", "Box size XYZ (cm)",
+            "Box XYZ (m)", "Box RPY (deg)", "Box contact XYZ (N)",
+        ]
+        values = [
+            f"{t:.2f}", phase, "Locked" if locked else "Free",
+            " ".join(f"{v:.1f}" for v in box_size_cm),
+            " ".join(f"{v:+.3f}" for v in box_pose[:3]),
+            " ".join(f"{v:+.1f}" for v in box_rpy),
+            " ".join(f"{v:+.2f}" for v in box_force),
+        ]
         for finger, force in finger_forces.items():
             labels.append(f"{finger.title()} normal (N)")
             values.append(f"{force:.2f}")
         return "\n".join(labels), "\n".join(values)
 
     def record_frame(self, t):
-        _, finger_forces = self.box_contact_loads()
-        return {
-            "t": t, "sim_t": round(self.data.time, 9),
-            "qpos": self.data.qpos.tolist(), "ctrl": self.data.ctrl.tolist(),
-            "box_locked": bool(self.data.eq_active[self.weld]),
-            **{f"{finger}_n": force for finger, force in finger_forces.items()},
-        }
+        return rollout_frame(
+            self.model, self.data, t, self.box_geom, bool(self.data.eq_active[self.weld]),
+            include_wrist=self.box_initial_pose is not None,
+        )
 
     def load_json(self):
         path = filedialog.askopenfilename(parent=self.root, filetypes=[("JSON", "*.json")])
@@ -558,12 +625,27 @@ class TeachTimeline:
                 hold_gap = float(hold_gap)
                 if not np.isfinite(hold_gap):
                     raise ValueError("Invalid Hold clearance.")
+            box_pose = saved.get("box_initial_pose")
+            if box_pose is not None:
+                box_pose = np.asarray(box_pose, dtype=float)
+                if (box_pose.shape != (7,) or not np.isfinite(box_pose).all()
+                        or not np.isclose(np.linalg.norm(box_pose[3:]), 1, rtol=0, atol=1e-6)):
+                    raise ValueError("Box pose needs world XYZ and a unit quaternion in wxyz order.")
 
         except (OSError, ValueError, TypeError, OverflowError) as exc:
             messagebox.showerror("Load JSON", f"Could not load {Path(path).name}.\n{exc}", parent=self.root)
             return
 
+        initial = mujoco.MjData(self.model)
+        mujoco.mj_setState(self.model, initial, self.initial, self.sig)
+        initial.joint("pick_box_free").qpos[:] = self.default_box_pose if box_pose is None else box_pose
+        mujoco.mj_getState(self.model, initial, self.initial, self.sig)
+        self.box_initial_pose = box_pose
         self.replace_timeline(phases, markers, trace, 0.0)
+        if trace:
+            # The loaded trace describes the scene it was recorded in.
+            self.recorded_box = saved.get("box")
+        self.root.title(f"WA1 Teach · {Path(path).stem}")
         self.rollout_mode = rollout_mode
         self.hold_min_gap = hold_gap
 
@@ -584,9 +666,19 @@ class TeachTimeline:
                 {key: value for key, value in frame.items() if key != "box_contact_force_n"}
                 for frame in self.trace
             ]
-            saved = {"actuators": self.names, "markers": marks, "rollout": rollout}
+            if rollout:
+                box = self.recorded_box
+            else:
+                pose = self.default_box_pose if self.box_initial_pose is None else self.box_initial_pose
+                box = box_metadata(self.model, pose)
+            saved = {"actuators": self.names}
+            if box is not None:
+                saved["box"] = box
+            saved.update(markers=marks, rollout=rollout)
             ends = [0.0] + [end for _, end, _, _ in self.phases]
             saved["phase_durations"] = [round(end - start, 2) for start, end in zip(ends, ends[1:])]
             saved["rollout_mode"] = self.rollout_mode
             saved["hold_min_clearance_m"] = self.hold_min_gap
+            if self.box_initial_pose is not None:
+                saved["box_initial_pose"] = self.box_initial_pose.tolist()
             Path(path).write_text(json.dumps(saved, indent=2), encoding="utf-8")

@@ -27,6 +27,22 @@ def draw_box_force(scene, center, force):
     scene.ngeom = 1
 
 
+def draw_wrist_axes(scene, wrist):
+    axes = wrist.xmat.reshape(3, 3).T
+    colors = ((1, 0.2, 0.2, 1), (0.2, 1, 0.2, 1), (0.2, 0.45, 1, 1))
+    for axis, color in zip(axes, colors):
+        if scene.ngeom >= scene.maxgeom:
+            return
+        arrow = scene.geoms[scene.ngeom]
+        kind = mujoco.mjtGeom.mjGEOM_ARROW
+        mujoco.mjv_initGeom(
+            arrow, kind, np.zeros(3), wrist.xpos, np.eye(3).ravel(),
+            np.asarray(color, dtype=np.float32),
+        )
+        mujoco.mjv_connector(arrow, kind, 0.004, wrist.xpos, wrist.xpos + 0.085 * axis)
+        scene.ngeom += 1
+
+
 def add_drag_target(scene):
     world=scene.find("worldbody")
     palm=world.find(".//body[@name='HAND_L']")
@@ -42,52 +58,55 @@ def add_drag_target(scene):
                   rgba="0 0.75 0.95 0.85",contype="0",conaffinity="0")
     #注意初始位置
 
-def launch_arm_drag(model,data):
-    tcp_id=model.site("ik_tcp").id
-    goal_id=model.body("ik_goal").mocapid[0]
-
-    names=(
-        "Shoulder_X_L","Shoulder_Y_L","Shoulder_Z_L",
-        "Wrist_X_L","Wrist_Y_L","Wrist_Z_L",
-        "Elbow_L"
+class LeftArmIK:
+    names = (
+        "Shoulder_X_L", "Shoulder_Y_L", "Shoulder_Z_L",
+        "Wrist_X_L", "Wrist_Y_L", "Wrist_Z_L", "Elbow_L",
     )
-    joint_ids = [model.joint(name).id for name in names]
-    actuator_ids=[model.actuator(name).id for name in names]
-    qpos_ids=model.jnt_qposadr[joint_ids]
-    dof_ids=model.jnt_dofadr[joint_ids]
-    lower,upper=model.jnt_range[joint_ids].T
 
-    scratch = mujoco.MjData(model)
-    jac_p=np.zeros((3,model.nv))#位置
-    jac_r=np.zeros((3,model.nv))#姿态
+    def __init__(self, model):
+        self.model = model
+        self.tcp_id = model.site("ik_tcp").id
+        joints = [model.joint(name).id for name in self.names]
+        self.actuator_ids = [model.actuator(name).id for name in self.names]
+        self.qpos_ids = model.jnt_qposadr[joints]
+        self.dof_ids = model.jnt_dofadr[joints]
+        self.lower, self.upper = model.jnt_range[joints].T
+        self.scratch = mujoco.MjData(model)
+        self.jac_p = np.zeros((3, model.nv))
+        self.jac_r = np.zeros((3, model.nv))
 
-    def solve_ik(target_pos,target_rot):
-        scratch.qpos[:]=data.qpos #[:] 表示“原地赋值所有元素”，不是把变量指向新数组；
-        scratch.qpos[qpos_ids]=data.ctrl[actuator_ids]
+    def solve(self, target_pos, target_rot, qpos, seed, iterations=30, tolerance=(0.001, 0.01)):
+        scratch = self.scratch
+        scratch.qpos[:] = qpos
+        scratch.qpos[self.qpos_ids] = seed
 
-        for _ in range(30):
-            mujoco.mj_kinematics(model,scratch)
-            mujoco.mj_comPos(model,scratch)
+        for _ in range(iterations):
+            mujoco.mj_kinematics(self.model, scratch)
+            mujoco.mj_comPos(self.model, scratch)
 
-            pos_error=target_pos-scratch.site_xpos[tcp_id]
-            current_rot=scratch.site_xmat[tcp_id].reshape(3,3)
-            rot_error=Rotation.from_matrix(
-                target_rot @ current_rot.T
-            ).as_rotvec()
+            pos_error = target_pos - scratch.site_xpos[self.tcp_id]
+            current_rot = scratch.site_xmat[self.tcp_id].reshape(3, 3)
+            rot_error = Rotation.from_matrix(target_rot @ current_rot.T).as_rotvec()
 
-            if np.linalg.norm(pos_error)<0.001 and np.linalg.norm(rot_error)<0.01:
-                return scratch.qpos[qpos_ids].copy()
+            if np.linalg.norm(pos_error) < tolerance[0] and np.linalg.norm(rot_error) < tolerance[1]:
+                return scratch.qpos[self.qpos_ids].copy()
 
-            mujoco.mj_jacSite(model,scratch,jac_p,jac_r,tcp_id)
-            jac = np.vstack((jac_p[:,dof_ids],0.25*jac_r[:,dof_ids]))
-            error = np.r_[pos_error,0.25*rot_error]#拼接
-
-            dq=jac.T @ np.linalg.solve(jac @jac.T + 0.015**2 *np.eye(6),error)
-            scratch.qpos[qpos_ids]=np.clip(
-                scratch.qpos[qpos_ids]+np.clip(dq,-0.1,0.1),
-                lower,upper,
+            mujoco.mj_jacSite(self.model, scratch, self.jac_p, self.jac_r, self.tcp_id)
+            jac = np.vstack((self.jac_p[:, self.dof_ids], 0.25 * self.jac_r[:, self.dof_ids]))
+            error = np.r_[pos_error, 0.25 * rot_error]
+            dq = jac.T @ np.linalg.solve(jac @ jac.T + 0.015**2 * np.eye(6), error)
+            scratch.qpos[self.qpos_ids] = np.clip(
+                scratch.qpos[self.qpos_ids] + np.clip(dq, -0.1, 0.1), self.lower, self.upper,
             )
         return None
+
+
+def launch_arm_drag(model,data):
+    arm = LeftArmIK(model)
+    tcp_id = arm.tcp_id
+    actuator_ids = arm.actuator_ids
+    goal_id = model.body("ik_goal").mocapid[0]
 
     goal_pos=data.site_xpos[tcp_id].copy()
     goal_quat=np.zeros(4)
@@ -134,7 +153,7 @@ def launch_arm_drag(model,data):
                         goal_pos[:] = data.mocap_pos[goal_id]
                         goal_quat[:] = data.mocap_quat[goal_id]
                         rotation = Rotation.from_quat(goal_quat[[1, 2, 3, 0]])
-                        target = solve_ik(goal_pos, rotation.as_matrix())
+                        target = arm.solve(goal_pos, rotation.as_matrix(), data.qpos, data.ctrl[actuator_ids])
                         if target is not None:
                             previous = data.ctrl[actuator_ids]
                             data.ctrl[actuator_ids] = previous + np.clip(
@@ -146,7 +165,11 @@ def launch_arm_drag(model,data):
                     labels, values = teacher.hud(contact_loads)
                     scene = viewer.user_scn
                     if scene is not None:
+                        if teacher.box_initial_pose is not None:
+                            mujoco.mj_kinematics(model, data)
                         draw_box_force(scene, data.geom_xpos[teacher.box_geom], contact_loads[0])
+                        if teacher.box_initial_pose is not None:
+                            draw_wrist_axes(scene, data.body("WRIST_FLANGE_L"))
 
                 viewer.set_texts((None, None, labels, values))
                 viewer.sync()

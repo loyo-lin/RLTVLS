@@ -149,14 +149,14 @@ def add_pick_scene(scene):
     )
     ET.SubElement(parcel,"freejoint",name="pick_box_free")
     ET.SubElement(parcel,"geom",name="parcel_shell",type="box",
-        size="0.1 0.02 0.05",
+        size="0.1 0.025 0.05",
         mass="0.18",
         rgba="0.70 0.48 0.27 1",
         friction="1.4 0.005 0.0001",
         )
     ET.SubElement(
         parcel, "geom", name="parcel_label", type="box",
-        pos="0 -0.02 0",
+        pos="0 -0.025 0",
         size="0.045 0.0001 0.024",
         rgba="0.97 0.97 0.94 1",
         contype="0", conaffinity="0", mass="0",
@@ -194,5 +194,5 @@ for name,angle in home.items():
     data.actuator(name).ctrl[0]=angle
 
 mujoco.mj_forward(model,data)
-launch_arm_drag(model,data)
-# mujoco.viewer.launch(model,data)
+if __name__ == "__main__":
+    launch_arm_drag(model,data)

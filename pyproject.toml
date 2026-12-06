@@ -1,9 +1,21 @@
 [project]
 name = "dexterous-rltvls"
 version = "0.1.0"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"
 dependencies = [
+    "isaaclab==3.0.0",
     "mujoco==3.12.0",
     "numpy==2.2.6",
     "scipy==1.18.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
 ]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

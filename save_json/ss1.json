@@ -29,6 +29,30 @@
     "ring_MCP_R",
     "little_MCP_R"
   ],
+  "box": {
+    "size_m": [
+      0.2,
+      0.04,
+      0.1
+    ],
+    "initial_pos_m": [
+      0.7,
+      0.1,
+      1.07
+    ],
+    "initial_quat_wxyz": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "mass_kg": 0.18,
+    "friction": {
+      "sliding": 1.4,
+      "torsional": 0.005,
+      "rolling": 0.0001
+    }
+  },
   "markers": [
     {
       "t": 0.379,
